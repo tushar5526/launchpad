@@ -3,6 +3,8 @@
 
 """Webservice unit tests related to Launchpad Bugs."""
 
+from datetime import datetime, timedelta, timezone
+
 from zope.component import getUtility
 
 from lp.app.enums import InformationType
@@ -42,6 +44,47 @@ class TestBugIndexedMessages(TestCaseWithFactory):
         # IIndexedMessage.
         for indexed_message in self.bug_2.indexed_messages:
             self.assertIsNone(indexed_message.parent)
+
+    def test_messages_ordered_by_datecreated(self):
+        # Messages should be ordered chronologically by datecreated,
+        # not by their index, to handle cases where messages are
+        # linked out of order (e.g., imported comments).
+        bug = self.factory.makeBug()
+        now = datetime.now(timezone.utc)
+
+        # Create messages with specific dates, adding them out of order
+        # to simulate imported comments
+        message_1 = self.factory.makeMessage(
+            datecreated=now - timedelta(hours=3)
+        )
+        message_2 = self.factory.makeMessage(
+            datecreated=now - timedelta(hours=1)
+        )
+        message_3 = self.factory.makeMessage(
+            datecreated=now - timedelta(hours=2)
+        )
+
+        # Link them in a non-chronological order
+        bug.linkMessage(message_1)  # oldest
+        bug.linkMessage(message_3)  # middle
+        bug.linkMessage(message_2)  # newest
+
+        # Verify they are returned in chronological order
+        indexed_messages = list(bug.indexed_messages)
+        # First message should be the initial bug message (index 0)
+        # Then our three messages in chronological order
+        self.assertEqual(len(indexed_messages), 4)
+        self.assertEqual(indexed_messages[1].message, message_1)
+        self.assertEqual(indexed_messages[2].message, message_3)
+        self.assertEqual(indexed_messages[3].message, message_2)
+
+        # Also verify through getMessagesForView
+        messages_for_view = list(bug.getMessagesForView(slice_info=None))
+        # Extract the Message objects from the tuples
+        message_objects = [row[1] for row in messages_for_view]
+        # Should be in chronological order
+        dates = [msg.datecreated for msg in message_objects]
+        self.assertEqual(dates, sorted(dates))
 
 
 class TestUserCanSetCommentVisibility(TestCaseWithFactory):
