@@ -789,7 +789,7 @@ class Bug(StormBase, InformationTypeMixin):
                 BugMessage.bug_id == self.id,
                 BugMessage.message_id == Message.id,
             )
-        results.order_by(Message.datecreated)
+        results.order_by(Message.datecreated, BugMessage.index)
         return DecoratedResultSet(
             results, index_message, pre_iter_hook=eager_load
         )
@@ -2042,7 +2042,7 @@ class Bug(StormBase, InformationTypeMixin):
             BugMessage.bug == self.id,
             *ranges,
         )
-        result.order_by(Message.datecreated, MessageChunk.sequence)
+        result.order_by(Message.datecreated, BugMessage.index, MessageChunk.sequence)
 
         def eager_load_owners(rows):
             owners = set()
