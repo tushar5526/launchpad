@@ -118,7 +118,7 @@ def group_comments_with_activity(comments, activities):
     or `list`s of grouped activities.
 
     :param comments: An iterable of `BugComment` instances, which should be
-        sorted by index already.
+        sorted chronologically (by datecreated) already.
     :param activities: An iterable of `BugActivity` instances.
     """
     window = COMMENT_ACTIVITY_GROUPING_WINDOW
